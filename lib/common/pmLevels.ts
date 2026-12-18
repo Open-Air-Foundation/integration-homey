@@ -6,9 +6,8 @@
  * US EPA 24-hour AQI breakpoints for Good, Moderate, and Unhealthy for
  * Sensitive Groups, which is as far as a four-step scale can follow the
  * six-step AQI without inventing extra Homey values. The Good/Moderate PM2.5
- * cut is 12.0 µg/m³ (2012–2024 EPA). The February 2024 revision to 9.0 µg/m³
- * is not used: `measure_aqi` follows AirGradient firmware, which still uses
- * 12.0, and the level capability has to agree with that index.
+ * cut is 9.0 µg/m³, the 2024 EPA breakpoint, so this level agrees with
+ * `measure_aqi`.
  *
  * PM1 has no WHO, EPA, or EU limit. Thresholds are the EPA PM2.5 breakpoints
  * scaled by 0.75, a central urban PM1/PM2.5 mass ratio (published range about
@@ -25,12 +24,12 @@
 export type PmLevel = 'low' | 'medium' | 'high' | 'critical';
 
 /**
- * EPA 24-hour PM2.5 breakpoints (µg/m³): Good ≤12, Moderate ≤35.4, Unhealthy
+ * EPA 24-hour PM2.5 breakpoints (µg/m³): Good ≤9.0, Moderate ≤35.4, Unhealthy
  * for Sensitive Groups ≤55.4. The next AQI categories do not fit Homey's four bands.
  *
  * @see https://document.airnow.gov/technical-assistance-document-for-the-reporting-of-daily-air-quailty.pdf
  */
-const PM25_THRESHOLDS = { medium: 12.0, high: 35.4, critical: 55.4 } as const;
+const PM25_THRESHOLDS = { medium: 9.0, high: 35.4, critical: 55.4 } as const;
 
 /**
  * EPA 24-hour PM10 breakpoints (µg/m³): Good ≤54, Moderate ≤154, Unhealthy
@@ -48,7 +47,7 @@ const PM10_THRESHOLDS = { medium: 54, high: 154, critical: 254 } as const;
  */
 const PM1_TO_PM25_RATIO = 0.75;
 
-/** PM1 breakpoints (µg/m³): EPA PM2.5 24h limits × {@link PM1_TO_PM25_RATIO} → ≤9, ≤26.6, ≤41.6. */
+/** PM1 breakpoints (µg/m³): EPA PM2.5 24h limits × {@link PM1_TO_PM25_RATIO} → ≤6.8, ≤26.6, ≤41.6. */
 const PM1_THRESHOLDS = {
   medium: roundThreshold(PM25_THRESHOLDS.medium * PM1_TO_PM25_RATIO),
   high: roundThreshold(PM25_THRESHOLDS.high * PM1_TO_PM25_RATIO),
@@ -91,7 +90,7 @@ export function pm1Level(concentration: number | null | undefined): PmLevel | nu
 
 /**
  * `level_pm25` from a PM2.5 concentration, on the EPA 24-hour breakpoints.
- * Kept on 12.0 µg/m³ so this band agrees with the US AQI index.
+ * Good ends at 9.0 µg/m³ so this band agrees with the US AQI index.
  *
  * @param concentration - PM2.5 mass concentration in µg/m³
  */
