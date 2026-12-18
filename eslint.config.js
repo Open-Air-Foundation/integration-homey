@@ -44,6 +44,7 @@ module.exports = [
       '.cursor/',
       '.homeybuild/',
       'node_modules/',
+      'test/',
       '_STUFF/',
       'app.json',
       'widgets/**/public/lottie.min.js',

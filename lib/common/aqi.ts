@@ -1,23 +1,26 @@
 /**
  * @module Aqi
- * US EPA AQI from PM2.5, using AirGradient firmware breakpoints so Homey
- * `level_aqi` agrees with the monitor and the dashboard.
+ * US EPA AQI from PM2.5, using the 2024 breakpoints so Homey `level_aqi`
+ * agrees with current AirGradient firmware and the EPA category scale.
  *
- * The firmware table `PM_TO_AQI_US` still uses the pre-February 2024 EPA PM2.5
- * breakpoints (Good through 12.0 µg/m³, not the revised 9.0). The index edges
- * 50 / 100 / 150 / 200 / 300 / 500 are the EPA category scale and did not move
- * with that revision. Adopting the 2024 concentration cutoffs here would make
- * Homey disagree with every monitor that still runs the firmware table.
- *
- * Inside a band the index is the EPA piecewise-linear map
+ * Firmware `PMSBase::pm25ToAQI` has used these concentration cuts since
+ * release 3.1.11. The index edges 50 / 100 / 150 / 200 / 300 / 500 did not
+ * move in that revision. Inside a band the index is the EPA piecewise-linear map
  *   I = (I_high − I_low) / (C_high − C_low) × (C − C_low) + I_low
  * truncated toward zero, because the firmware returns that expression as an `int`.
+ * EPA rounds half up, so a fraction of 0.5 or more is one point lower here.
  * Nowcast and 24-hour averaging are intentionally not applied: the monitor
  * displays the nowcast-free conversion of the current concentration.
+ * Above 325.4 µg/m³ the scale is saturated at 500, matching the firmware.
  *
- * @see https://document.airnow.gov/technical-assistance-document-for-the-reporting-of-daily-air-quailty.pdf — EPA AQI Technical Assistance Document
+ * ponytail: the moderate band uses EPA C_low 9.1. Firmware subtracts 9.0 while
+ * dividing by (35.4 − 9.1), so an integer concentration can disagree with the
+ * monitor by one index point. Categories still meet at the same cuts.
+ * Upgrade: copy that firmware expression if a 1-point match is required.
+ *
+ * @see https://document.airnow.gov/technical-assistance-document-for-the-reporting-of-daily-air-quailty.pdf — EPA AQI Technical Assistance Document (May 2026, Table 6)
  * @see https://aqs.epa.gov/aqsweb/documents/codetables/aqi_breakpoints.html — EPA AQS AQI breakpoint table
- * @see https://github.com/airgradienthq/arduino/blob/master/examples/ONE_V9/ONE_V9.ino — AirGradient firmware `PM_TO_AQI_US`
+ * @see https://github.com/Open-Air-Foundation/firmware-one-openair/blob/master/src/PMS/PMS.cpp — AirGradient firmware `pm25ToAQI`
  */
 
 /**
@@ -34,14 +37,15 @@ export type AqiLevel =
   | 'hazardous';
 
 /**
- * Piecewise-linear concentration→AQI bands from AirGradient firmware `PM_TO_AQI_US`.
+ * Piecewise-linear concentration→AQI bands from the 2024 EPA PM2.5 table.
  *
- * Shared edges (12.0, 35.4, …) belong to the lower band: lookup uses `<= cHigh`
- * and walks the table in firmware order, so a concentration sitting on a
- * breakpoint gets the lower index. The last band ends at 500.4 µg/m³; above
- * that the scale is already saturated at 500 and is not extrapolated.
+ * Lookup uses `<= cHigh` and walks the table in order, so a concentration
+ * sitting on a breakpoint gets that band's high index. The 0.1 µg/m³ gaps are
+ * the EPA table's; a value inside a gap falls through to the next band and
+ * truncates back to the previous category ceiling. The last band ends at
+ * 325.4 µg/m³, where the index is already 500.
  *
- * @see https://github.com/airgradienthq/arduino/blob/master/examples/ONE_V9/ONE_V9.ino
+ * @see https://github.com/Open-Air-Foundation/firmware-one-openair/blob/master/src/PMS/PMS.cpp
  */
 const PM25_TO_AQI_BANDS: ReadonlyArray<{
   readonly cLow: number;
@@ -50,25 +54,22 @@ const PM25_TO_AQI_BANDS: ReadonlyArray<{
   readonly iHigh: number;
 }> = [
   {
-    cLow: 0.0, cHigh: 12.0, iLow: 0, iHigh: 50,
+    cLow: 0.0, cHigh: 9.0, iLow: 0, iHigh: 50,
   },
   {
-    cLow: 12.0, cHigh: 35.4, iLow: 50, iHigh: 100,
+    cLow: 9.1, cHigh: 35.4, iLow: 51, iHigh: 100,
   },
   {
-    cLow: 35.4, cHigh: 55.4, iLow: 100, iHigh: 150,
+    cLow: 35.5, cHigh: 55.4, iLow: 101, iHigh: 150,
   },
   {
-    cLow: 55.4, cHigh: 150.4, iLow: 150, iHigh: 200,
+    cLow: 55.5, cHigh: 125.4, iLow: 151, iHigh: 200,
   },
   {
-    cLow: 150.4, cHigh: 250.4, iLow: 200, iHigh: 300,
+    cLow: 125.5, cHigh: 225.4, iLow: 201, iHigh: 300,
   },
   {
-    cLow: 250.4, cHigh: 350.4, iLow: 300, iHigh: 400,
-  },
-  {
-    cLow: 350.4, cHigh: 500.4, iLow: 400, iHigh: 500,
+    cLow: 225.5, cHigh: 325.4, iLow: 301, iHigh: 500,
   },
 ];
 
@@ -86,7 +87,7 @@ const AQI_TO_LEVEL: ReadonlyArray<{ readonly max: number; readonly level: AqiLev
 ];
 
 /**
- * PM2.5 (µg/m³) to a US AQI index that matches the firmware `int`.
+ * PM2.5 (µg/m³) to a US AQI index, truncated the way the firmware `int` return is.
  * Truncation toward zero is required: rounding half up would disagree with the
  * monitor by a point whenever the linear map lands on n.5 or above.
  * Negative concentrations are treated as zero; a missing reading stays unset

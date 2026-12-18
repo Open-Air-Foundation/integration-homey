@@ -114,7 +114,7 @@ Sources:
 
 - [https://document.airnow.gov/technical-assistance-document-for-the-reporting-of-daily-air-quailty.pdf](https://document.airnow.gov/technical-assistance-document-for-the-reporting-of-daily-air-quailty.pdf) — EPA AQI Technical Assistance Document
 - [https://aqs.epa.gov/aqsweb/documents/codetables/aqi_breakpoints.html](https://aqs.epa.gov/aqsweb/documents/codetables/aqi_breakpoints.html) — EPA AQS AQI breakpoint table
-- [https://github.com/airgradienthq/arduino/blob/master/examples/ONE_V9/ONE_V9.ino](https://github.com/airgradienthq/arduino/blob/master/examples/ONE_V9/ONE_V9.ino) — AirGradient firmware `PM_TO_AQI_US`
+- [https://github.com/Open-Air-Foundation/firmware-one-openair/blob/master/src/PMS/PMS.cpp](https://github.com/Open-Air-Foundation/firmware-one-openair/blob/master/src/PMS/PMS.cpp) — AirGradient firmware `pm25ToAQI`
 
 
 
